@@ -1,0 +1,71 @@
+import streamlit as st
+import pandas as pd
+import os
+
+st.set_page_config(page_title="Grocery Tracker", layout="centered")
+
+DATA_FILE = "inventory.csv"
+
+def load_data():
+    if os.path.exists(DATA_FILE):
+        return pd.read_csv(DATA_FILE).to_dict(orient="records")
+    return []
+
+def save_data(data):
+    pd.DataFrame(data).to_csv(DATA_FILE, index=False)
+
+if 'inventory' not in st.session_state:
+    st.session_state.inventory = load_data()
+
+st.title("🛒 Grocery Tracker & Shopping List")
+
+st.sidebar.header("Add New Item")
+item_name = st.sidebar.text_input("Item Name")
+category = st.sidebar.selectbox("Category", [
+    "Fresh Vegetables", "Meat & Dairy", "Detergents", 
+    "Dry Goods", "Condiments", "Beverages"
+])
+quantity = st.sidebar.number_input("Quantity", min_value=0.0, step=0.1)
+unit = st.sidebar.selectbox("Unit", ["g", "kg", "ml", "L", "Units"])
+
+if st.sidebar.button("Add"):
+    if item_name:
+        st.session_state.inventory.append({
+            "Item": item_name,
+            "Category": category,
+            "Quantity": quantity,
+            "Unit": unit,
+            "To Buy": False
+        })
+        save_data(st.session_state.inventory)
+        st.sidebar.success("Added!")
+    else:
+        st.sidebar.error("Enter item name")
+
+tab1, tab2 = st.tabs(["Inventory", "Shopping List"])
+
+with tab1:
+    if not st.session_state.inventory:
+        st.info("No items yet")
+    else:
+        df = pd.DataFrame(st.session_state.inventory)
+        for cat in df['Category'].unique():
+            st.subheader(cat)
+            cat_df = df[df['Category'] == cat]
+            st.table(cat_df[['Item', 'Quantity', 'Unit']])
+
+with tab2:
+    for i, item in enumerate(st.session_state.inventory):
+        checked = st.checkbox(
+            f"{item['Item']} ({item['Quantity']} {item['Unit']})",
+            value=item.get("To Buy", False),
+            key=f"check_{i}"
+        )
+        st.session_state.inventory[i]["To Buy"] = checked
+
+    save_data(st.session_state.inventory)
+
+if st.button("Clear All"):
+    st.session_state.inventory = []
+    save_data([])
+    st.rerun()
